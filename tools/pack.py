@@ -48,7 +48,7 @@ if not days:
     sys.exit(1)
 
 out = {
-    "built": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+    "built": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"),
     "days": days,
 }
 with open(OUT, "w", encoding="utf-8") as f:

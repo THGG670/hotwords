@@ -18,6 +18,15 @@ import sys
 import time
 import html as htmlmod
 import datetime
+
+# 统一按北京时间走：GitHub Actions 的机器是 UTC，
+# 直接用 now() 会把早上 07:00 那次抓取记成"前一天 23:00"，日期和时间全错。
+BJT = datetime.timezone(datetime.timedelta(hours=8))
+
+
+def now_bj():
+    return datetime.datetime.now(BJT)
+
 import urllib.request
 
 try:
@@ -116,7 +125,7 @@ def collect():
                              % (plat, src[plat], age.total_seconds() / 3600))
 
     # 补充源：各自独立抓，任何一个失败都只记一条 warn，不影响主流程
-    now = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S+0800")
+    now = now_bj().strftime("%Y-%m-%dT%H:%M:%S+0800")
     for name, fn in EXTRA_SOURCES:
         extra, ewarn = fn()
         items.extend(extra)
@@ -288,10 +297,10 @@ def main():
         items, src, warns = collect()
         if not items:
             raise SystemExit("全部榜单抓取失败，本次不写入，保留上一次数据")
-        today = datetime.date.today().isoformat()
+        today = now_bj().date().isoformat()
         payload = {
             "d": today,
-            "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "at": now_bj().strftime("%Y-%m-%d %H:%M"),
             "src": src,
             "items": items,
         }
