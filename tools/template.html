@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热词提取器 · 全网热榜关键热词索引</title>
+<style>
+:root{
+  --bg:#FAF8F4; --card:#FFFFFF; --ink:#1C1917; --ink2:#44403C; --muted:#8A8177;
+  --line:#E8E2D7; --line2:#F2EDE4; --accent:#C2410C; --accent-soft:#FDF1EA;
+  --blue:#1D4ED8; --teal:#0F766E; --purple:#6D28D9; --rose:#BE123C; --green:#15803D;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1320px; margin:0 auto; padding:0 24px 80px}
+
+header{padding:44px 0 0}
+.kicker{font-size:11px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase; font-weight:600}
+h1{font-size:34px; line-height:1.25; margin:10px 0 8px; letter-spacing:-.02em; font-weight:700}
+h1 em{font-style:normal; color:var(--accent)}
+.sub{color:var(--ink2); font-size:13.5px; max-width:780px}
+.sub b{color:var(--ink); font-weight:600}
+
+/* 数据时间条 */
+.livebar{display:flex; align-items:center; gap:9px; margin:22px 0 0; padding:9px 13px;
+  border:1px solid var(--line); border-radius:10px; background:var(--card);
+  font-size:12px; color:var(--ink2); line-height:1.4}
+.livebar .lvd{width:7px; height:7px; border-radius:50%; background:#2E9E5B; flex:0 0 auto}
+.livebar b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+.livebar .sp{flex:1}
+.livebar #lvact{flex:0 0 auto}
+.livebar #lvact .btn{white-space:nowrap}
+.livebar #lvtxt{min-width:0}
+.livebar .ag{color:var(--muted)}
+
+/* 日期条 */
+.days{display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 0; align-items:stretch}
+.day{padding:7px 14px; border:1px solid var(--line); border-radius:9px; background:var(--card);
+  font-size:12px; cursor:pointer; color:var(--ink2); font-family:inherit; line-height:1.3; text-align:left;
+  transition:.12s; min-width:74px}
+.day b{display:block; font-size:13.5px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums}
+.day small{font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums}
+.day:hover:not(.on){border-color:#CFC6B8}
+.day.on{background:var(--ink); border-color:var(--ink)}
+.day.on b{color:#fff}
+.day.on small{color:rgba(255,255,255,.62)}
+.daypad{padding:7px 14px; border:1px dashed var(--line); border-radius:9px; font-size:11px;
+  color:var(--muted); display:flex; align-items:center; line-height:1.45; max-width:340px}
+
+/* 当天的时间点 */
+.slots{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:7px 0 0}
+.slot{padding:5px 11px; border:1px solid var(--line); border-radius:8px; background:transparent;
+  font-size:12px; color:var(--ink2); font-family:inherit; cursor:pointer;
+  font-variant-numeric:tabular-nums; transition:.12s}
+.slot:hover:not(.on){border-color:#CFC6B8; color:var(--ink)}
+.slot.on{background:var(--ink); border-color:var(--ink); color:#fff}
+.slots .cnt{font-size:11px; color:var(--muted)}
+
+/* stat cards */
+.stats{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line);
+  border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:18px 0 22px}
+.stat{background:var(--card); padding:16px 18px}
+.stat .n{font-size:26px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+.stat .n small{font-size:13px; font-weight:600; color:var(--muted); margin-left:2px}
+.stat .l{font-size:11.5px; color:var(--muted); margin-top:2px}
+
+/* tabs */
+.tabs{display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px}
+.tab{padding:9px 16px; font-size:13.5px; color:var(--muted); cursor:pointer; border:none;
+  background:none; border-bottom:2px solid transparent; margin-bottom:-1px; font-weight:500; font-family:inherit}
+.tab.on{color:var(--accent); border-bottom-color:var(--accent); font-weight:600}
+.tab:hover{color:var(--ink)}
+
+/* toolbar */
+.toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px}
+.search{position:relative; flex:1; min-width:200px; max-width:320px}
+.search input{width:100%; padding:9px 12px 9px 32px; border:1px solid var(--line); border-radius:8px;
+  background:var(--card); font-size:13px; font-family:inherit; color:var(--ink); outline:none}
+.search input:focus{border-color:var(--accent)}
+.search svg{position:absolute; left:10px; top:50%; transform:translateY(-50%); opacity:.4}
+.chips{display:flex; gap:6px; flex-wrap:wrap}
+.chip{padding:6px 11px; border:1px solid var(--line); border-radius:99px; background:var(--card);
+  font-size:12px; cursor:pointer; color:var(--ink2); font-family:inherit; white-space:nowrap}
+.chip:hover{border-color:#CFC6B8}
+.chip.on{background:var(--ink); color:#fff; border-color:var(--ink)}
+.sel{padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card);
+  font-size:12.5px; font-family:inherit; color:var(--ink2); outline:none; cursor:pointer}
+
+/* layout */
+.main{display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; align-items:start}
+@media(max-width:1000px){ .main{grid-template-columns:minmax(0,1fr)} .stats{grid-template-columns:repeat(2,1fr)} }
+
+/* list */
+.list{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.row{display:grid; grid-template-columns:34px minmax(0,1fr) auto; gap:12px; align-items:center;
+  padding:11px 16px; border-bottom:1px solid var(--line2); cursor:pointer; transition:background .1s}
+.row:last-child{border-bottom:none}
+.row:hover{background:#FCFAF6}
+.row.on{background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent)}
+.rank{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right}
+.row.on .rank{color:var(--accent); font-weight:700}
+.term{font-size:15px; font-weight:600; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.term .dom{font-size:10px; font-weight:500; padding:1px 6px; border-radius:4px; letter-spacing:0}
+.dom-a{background:#FDECEC; color:#B91C1C} .dom-b{background:#E8EEFD; color:#1D4ED8}
+.dom-c{background:#E6F5F1; color:#047857} .dom-d{background:#F3EDFF; color:#6D28D9}
+.dom-e{background:#FFF4E5; color:#B45309} .dom-f{background:#EAF3F8; color:#0369A1}
+.meta{display:flex; align-items:center; gap:6px; margin-top:4px; font-size:11.5px; color:var(--muted)}
+.pdots{display:flex; gap:3px}
+.pdot{width:20px; height:20px; border-radius:5px; font-size:12.5px; line-height:20px; text-align:center;
+  color:#fff; font-weight:700; letter-spacing:0; flex:none}
+.right{text-align:right; min-width:92px}
+.score{font-size:12px; font-weight:600; color:var(--ink2); font-variant-numeric:tabular-nums}
+.bar{height:4px; background:var(--line2); border-radius:2px; margin-top:6px; overflow:hidden}
+.bar i{display:block; height:100%; background:var(--accent); border-radius:2px}
+.cnt{font-size:10.5px; color:var(--muted); margin-top:3px}
+
+/* detail */
+.detail{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px;
+  position:sticky; top:20px; max-height:calc(100vh - 40px); overflow-y:auto}
+.detail::-webkit-scrollbar{width:6px}
+.detail::-webkit-scrollbar-thumb{background:#DDD5C8; border-radius:3px}
+.dterm{font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.3}
+.dmeta{font-size:12px; color:var(--muted); margin-top:6px}
+.dmeta b{color:var(--accent); font-weight:700}
+.dact{display:flex; gap:6px; margin:14px 0 4px; flex-wrap:wrap}
+.btn{padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:#fff;
+  font-size:11.5px; cursor:pointer; color:var(--ink2); font-family:inherit; transition:.12s}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.btn.done{background:var(--accent); color:#fff; border-color:var(--accent)}
+.hitgrp{margin-top:18px}
+.hitp{font-size:11px; font-weight:700; color:var(--muted); letter-spacing:.06em;
+  display:flex; align-items:center; gap:6px; margin-bottom:6px}
+.hitp .tag{font-size:9.5px; padding:1px 5px; border-radius:3px; background:var(--line2); color:var(--muted);
+  font-weight:500; letter-spacing:0}
+.hit{padding:8px 10px; border-left:2px solid var(--line); margin-bottom:6px; background:#FCFBF8; border-radius:0 5px 5px 0}
+.hit .ht{font-size:12.5px; line-height:1.5; color:var(--ink2)}
+.hit .ht mark{background:#FDE68A; color:var(--ink); padding:0 1px; border-radius:2px}
+.hit .hn{font-size:10.5px; color:var(--muted); margin-top:3px; font-variant-numeric:tabular-nums}
+a.hit{display:block; text-decoration:none; cursor:pointer; transition:background .14s, border-color .14s}
+a.hit:hover{background:#F4F1EA; border-left-color:var(--accent)}
+a.hit:hover .ht{color:var(--ink); text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:3px}
+.hit .go{float:right; margin:0 0 2px 8px; font-size:10px; color:var(--muted); opacity:0; transition:opacity .14s; font-weight:600}
+a.hit:hover .go{opacity:1; color:var(--accent)}
+.hitp .hsearch{margin-left:auto; font-size:10px; font-weight:500; letter-spacing:0; color:var(--muted);
+  text-decoration:none; border:1px solid var(--line); border-radius:5px; padding:1px 6px; transition:.14s}
+.hitp .hsearch:hover{color:var(--accent); border-color:var(--accent)}
+.dtip{font-size:10.5px; color:var(--muted); margin-top:10px; line-height:1.6}
+.empty{padding:60px 20px; text-align:center; color:var(--muted); font-size:13px}
+.empty svg{opacity:.25; margin-bottom:10px}
+
+/* cloud */
+.authbar{display:flex; align-items:center; gap:8px; justify-content:flex-end;
+  padding:16px 0 0; flex-wrap:wrap}
+.abadge{font-size:11px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; max-width:60ch}
+.abadge i{width:6px; height:6px; border-radius:50%; background:#C9C0B4; display:inline-block; flex:none}
+.abadge.on i{background:var(--green)}
+.abadge.err i{background:var(--rose)}
+.abadge b{color:var(--ink2); font-weight:600}
+.aibox{margin:0 0 18px; border:1px solid var(--line); border-radius:12px; background:var(--card); padding:16px 18px}
+.aibox.hidden{display:none}
+.aihead{display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:600; flex-wrap:wrap}
+.aihead .tiny{font-weight:400}
+.aibody{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0}
+.aichip{display:inline-flex; align-items:center; gap:5px; font-size:12px; padding:4px 9px;
+  border:1px solid var(--line); border-radius:99px; background:#FDFCFA; cursor:pointer; color:var(--ink2)}
+.aichip.sel{border-color:var(--accent); background:var(--accent-soft); color:var(--accent)}
+.aichip small{color:var(--muted); font-size:10px}
+.aifoot{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.btn[disabled]{opacity:.5; cursor:not-allowed}
+
+/* ================= 移动端 ================= */
+.drawer-mask{position:fixed; inset:0; background:rgba(28,25,23,.36); opacity:0; pointer-events:none;
+  transition:opacity .24s; z-index:55}
+.drawer-mask.on{opacity:1; pointer-events:auto}
+body.lock{overflow:hidden}
+
+@media(max-width:820px){
+  .wrap{padding:0 14px 44px}
+  header{padding-top:22px}
+  h1{font-size:26px}
+  .sub{font-size:13px; max-width:none}
+
+  .days{margin:14px -14px 0; padding:0 14px 2px; flex-wrap:nowrap; overflow-x:auto;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none}
+  .days::-webkit-scrollbar{display:none}
+  .day{flex:0 0 auto}
+
+  .stats{grid-template-columns:repeat(2,1fr); margin:14px 0 16px}
+  .stat{padding:11px 13px}
+  .stat .n{font-size:21px}
+  .stat .l{font-size:10.5px}
+
+  .tabs{flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+    scrollbar-width:none; margin-bottom:14px}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{padding:8px 12px; font-size:13px; white-space:nowrap}
+
+  .toolbar{gap:8px; margin-bottom:12px}
+  .search{max-width:none; flex:1 1 100%; min-width:0}
+  .search input{font-size:16px; padding:10px 12px 10px 32px}
+  .chip{padding:5px 10px; font-size:11.5px}
+  .sel{font-size:12px; padding:7px 9px}
+
+  .main{grid-template-columns:minmax(0,1fr); gap:12px}
+  .list{border-radius:11px}
+  .row{grid-template-columns:24px 1fr auto; gap:9px; padding:11px 12px}
+  .term{font-size:15px}
+  .meta{font-size:11px}
+  .right{min-width:62px}
+  .score{font-size:11.5px}
+  .cnt{font-size:10px}
+
+  .detail{position:fixed; left:0; right:0; bottom:0; top:auto; z-index:60;
+    max-height:82vh; border-radius:16px 16px 0 0;
+    padding:22px 16px calc(22px + env(safe-area-inset-bottom));
+    transform:translateY(101%); transition:transform .28s cubic-bezier(.32,.72,0,1);
+    box-shadow:0 -10px 34px rgba(28,25,23,.2); will-change:transform}
+  .detail.open{transform:translateY(0)}
+  .detail::before{content:""; position:absolute; left:50%; top:7px; width:34px; height:3.5px;
+    border-radius:99px; background:#DED5C8; transform:translateX(-50%)}
+  .dterm{font-size:20px; margin-top:8px}
+  .dact{gap:7px}
+  .btn{padding:8px 12px; font-size:12px}
+  .hit .ht{font-size:13px}
+  .hit{padding:9px 10px}
+
+  /* 自定义视图的详情不做抽屉，就地展开 */
+  #cdetail{position:static; transform:none; max-height:none; box-shadow:none;
+    border-radius:12px; padding:16px; display:block}
+  #cdetail::before{display:none}
+
+  textarea{height:170px; font-size:16px}
+  footer{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+
+<header>
+  <div class="kicker">Hot-term Extractor / <span id="kdate">—</span></div>
+  <h1>从热榜里，<em>抽出真正的词</em></h1>
+  <p class="sub">把 <b id="subp">—</b> 个平台的 <b id="subn">—</b> 条上榜标题压成一份可检索的热词表。每个词都能回溯到具体平台、具体位次、具体标题——<b>看同一件事在各平台被写成了什么</b>。保留最近 7 天，可逐日回看。</p>
+</header>
+
+<div class="livebar" id="livebar">
+  <span class="lvd"></span>
+  <span id="lvtxt">正在读取…</span>
+  <span class="sp"></span>
+  <span id="lvact"></span>
+</div>
+<div class="days" id="days"></div>
+<div class="slots" id="slots"></div>
+
+<div class="stats">
+  <div class="stat"><div class="n" id="s1">—</div><div class="l">抓取平台</div></div>
+  <div class="stat"><div class="n" id="s2">—</div><div class="l">上榜条目</div></div>
+  <div class="stat"><div class="n" id="s3">—</div><div class="l">提取热词</div></div>
+  <div class="stat"><div class="n" id="s4">—</div><div class="l">跨平台词（≥3 平台）</div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-view="today">当日热榜热词</button>
+  <button class="tab" data-view="custom">粘贴自己的标题</button>
+</div>
+
+<!-- ============ 当日视图 ============ -->
+<div id="view-today">
+  <div class="toolbar">
+    <div class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" placeholder="搜热词，或搜标题里的任意字…">
+    </div>
+    <div class="chips" id="doms"></div>
+    <button class="btn" id="unban" style="display:none">恢复屏蔽</button>
+    <button class="btn" id="copyTerms" style="margin-left:auto">复制全部词</button>
+    <button class="btn" id="csv">导出 CSV</button>
+    <select class="sel" id="sortby">
+      <option value="score">按综合分</option>
+      <option value="pl">按平台覆盖</option>
+      <option value="df">按上榜条数</option>
+    </select>
+  </div>
+
+  <div class="main">
+    <div class="list" id="list"></div>
+    <div class="detail" id="detail">
+      <div class="empty">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h10M4 17h7"/></svg>
+        <div>点左侧任意一个词<br>看原始标题，点标题直达原文</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 自定义视图 ============ -->
+<div id="view-custom" class="hidden">
+  <div class="panel">
+    <h3>粘贴一批标题，提取热词</h3>
+    <p class="hint">每行一条。可以是竞品标题、行业快讯、评论区留言——用的是同一套算法，不联网。<br><b>模式说明</b>：当日榜按「跨标题共现」抽词（同一条标题里重复出现的字不算）；自定义粘贴按「每条标题的最长实体串」抽，所以每条都能出词。当前用 <b id="canchor">—</b> 的词表做锚。</p>
+    <textarea id="ta" placeholder="学生老师互扇巴掌因学生玩手游引起
+美联储宣布加息25个基点
+第十六届中国航展
+梁杰财家属获募款超1000万美元"></textarea>
+    <div class="rowact">
+      <button class="btn-primary" id="go">提取热词</button>
+      <button class="btn-ghost" id="demo">填入示例</button>
+      <span class="tiny" id="cinfo"></span>
+    </div>
+  </div>
+  <div class="main" style="margin-top:20px">
+    <div class="list" id="clist"></div>
+    <div class="detail" id="cdetail">
+      <div class="empty">提取后点词看明细</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div id="foot"></div>
+</footer>
+</div>
+<div class="drawer-mask" id="dmask"></div>
+
+
+<script>
+/* DAYS: [{d:"2026-12-10", at:"构建时间", src:{平台:快照时间}, items:[[平台,位次,标题,热度,原文链接]]}] 按日期倒序 */
+const DAYS = /*__DAYS__*/null;
+
+const PLAT = {
+  "微博":{s:"微",c:"#E6162D"}, "抖音":{s:"抖",c:"#161823"}, "头条":{s:"头",c:"#F04142"},
+  "知乎":{s:"知",c:"#0084FF"}, "百度":{s:"百",c:"#2932E1"}, "B站":{s:"B",c:"#FB7299"},
+  "IT之家":{s:"I",c:"#C41E24"}, "36氪":{s:"36",c:"#0052D9"}, "虎嗅":{s:"虎",c:"#FF5A00"},
+  "财联社":{s:"财",c:"#C8102E"}, "贴吧":{s:"贴",c:"#3385FF"}, "极客公园":{s:"极",c:"#00B3A6"},
+  "爱范儿":{s:"爱",c:"#FF6B35"}, "果壳":{s:"果",c:"#6B4EFF"}, "懂车帝":{s:"懂",c:"#FF7A00"},
+  "虎扑":{s:"扑",c:"#D7000F"}, "澎湃新闻":{s:"澎",c:"#1B5E9E"}, "少数派":{s:"少",c:"#E8543F"}
+};
+
+/* ================= 领域 ================= */
+const DOMS = [
+  {k:"a", name:"社会时政", short:"社会", kw:"案件 警方 通报 事故 法院 判决 教育局 学校 教师 师生 学生 违纪 医改 卫健委 死刑 嫌犯 遇害 身亡 殴打 袭击 伤人 暴力 寒潮 极寒 天气 预警 警情 举报 纪委 反腐 政策 新规 参拜 首相 议员 众议院 普京 特朗普 钓鱼岛 访华 入世 外交"},
+  {k:"b", name:"科技航天", short:"科技", kw:"航天 神舟 飞船 航天员 航展 战机 歼 导弹 无人机 军机 飞行员 空军 模型 大模型 AI 算力 芯片 机器人 算法 鸿蒙 华为 苹果 iPhone 手机 英伟达 黄仁勋 OpenAI DeepSeek Anthropic Claude 马斯克 科技 卫星 火箭 智能 折叠 系统 开源"},
+  {k:"c", name:"财经消费", short:"财经", kw:"美联储 加息 降息 基点 金价 黄金 美元 股市 A股 基金 债券 汇率 外贸 出口 进口 石油 融资 保证金 券商 央行 财报 营收 市值 银行 保险 楼市 房价 降价 涨价 消费 销量 订单 万亿 净买入 股东 上市 亏损 盈利"},
+  {k:"d", name:"娱乐体育", short:"娱乐", kw:"电影 剧 演员 主演 综艺 歌手 演唱会 流浪地球 预告 片段 爱奇艺 剧集 体育 篮球 足球 欧冠 联赛 总决赛 男单 女单 夺冠 比赛 球员 球队 多特蒙德 国际米兰 利物浦 阿森纳 皇家马德里 波尔图 凯尔特人 杨瀚森 张本智和 林昀儒 英雄联盟 游戏 赛事 直播 主播 甲亢哥 GTA 电竞"},
+  {k:"e", name:"民生健康", short:"民生", kw:"妈妈 孩子 上学 教育 艺考 四六级 英语 主食 米饭 馒头 营养 肺癌 癌症 医院 医生 薪资 年薪 养老 医保 食物 气味 健康 疾病 家庭 公婆 出轨 婚礼 新娘 粉条"},
+  {k:"f", name:"地方区域", short:"地方", kw:"漠河 烟台 河南 滑县 福建 三明 湖北 山东 西安 成都 天津 广州 珠海 香港 深圳 上海 纽约 韩国 日本 西藏 藏族 车展 民俗 巡游"}
+];
+function domOf(term, hits, items){
+  let best=null, bs=0;
+  for(const d of DOMS){
+    let sc=0;
+    for(const w of d.kw.split(" ")){ if(w && term.includes(w)) sc+=3; }
+    if(sc>bs){ bs=sc; best=d; }
+  }
+  if(best) return best;
+  const cnt={};
+  for(const h of hits){
+    const t = items[h] ? items[h].t : "";
+    for(const d of DOMS){
+      let sc=0;
+      for(const w of d.kw.split(" ")){ if(w && t.includes(w)) sc++; }
+      if(sc) cnt[d.k]=(cnt[d.k]||0)+sc;
+    }
+  }
+  let mk=null, mv=0;
+  for(const k in cnt){ if(cnt[k]>mv){ mv=cnt[k]; mk=k; } }
+  return mk ? DOMS.find(d=>d.k===mk) : null;
+}
+
+/* ================= 算法 ================= */
+const BAD_START = new Set("的了是在和与而但因所被把让给这那个些很我你他她它们吗呢吧啊呀哦嗯着过得地之者也都还又再更最不没已才并却仍极挺蛮其此该各每某诸般么呗嘛次".split(""));
+const BAD_MID   = new Set("的了是而不被把让给这个些很我你他她它们吗呢吧啊呀哦嗯也还又再更最没已却仍挺蛮其此该每某诸么".split(""));
+const BAD_END   = new Set("的了是在和与而但因所被把让给这那个些很我你他她它们吗呢吧啊呀哦嗯着过得地之者也都还又再更最不没已才并却仍极挺蛮其此该各每某诸般么呗嘛次全就将以为于及等从到对太多少大小种".split(""));
+
+const STOPW = ["为什么","怎么","如何","哪些","什么","多少","是否","能否","有无","以及","表示","回应","通报","宣布","发布","官宣","曝光","记者","消息","视频","网友","热议","冲上","登上","热搜","引发","关注","背后","真相","内幕","详情","全文","最新","今日","昨天","今天","明天","一年","两年","三年","一个","两个","三个","第一","第二","第三","真的","实在","有点","非常","特别","其实","到底","究竟","居然","竟然","已经","正在","将要","可能","应该","必须","需要","觉得","认为","知道","发现","出现","成为","进行","通过","关于","对于","由于","根据","按照","随着","为了","以便","如果","虽然","但是","然而","因此","所以","并且","或者","还是","不是","没有","不能","不会","可以","能够","这里","那里","这个","那个","这些","那些","自己","我们","你们","他们","大家","别人","有人","没人","怎样","这样","那样","如此","一般","通常","大概","左右","以上","以下","之间","之后","之前","当时","现在","目前","未来","过去","以后","以前","起来","下去","出来","进来","上来","下来","一些","有些","好多","不少","很多","一样","一起","一直","一定","有何","影响","引起","方面","人次","基点"]
+  .filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>b.length-a.length);
+
+const GENERIC = new Set(("中国 美国 日本 韩国 英国 法国 德国 俄罗斯 全球 全国 世界 公司 企业 集团 平台 科技 技术 数据 行业 市场 产品 服务 系统 项目 工作 问题 情况 原因 结果 方法 方式 时间 地方 事情 东西 人们 大家 学生 老师 妈妈 爸爸 孩子 男子 女子 演员 歌手 网友 记者 视频 消息 新闻 事件 案件 目前 今日 近日 日前 飞行 模型 多次 此次 这次 上次 下次 首次 再次 已经 正在 可能 应该 必须 需要 表示 回应 通报 宣布 发布 官方 相关 有关 主要 重要 基本 全面 进一步 不断 持续 同时 此外 另外 例如 比如 特别 非常 比较 相当 更加 最为 之一 左右 以上 以下 之间 之后 之前 当时 现在 未来 过去 起来 下去 出来 进来 上来 下来 一样 一起 一直 一定 可以 能够 这里 那里 自己 我们 你们 他们 别人 有人 没人 怎样 这样 那样 如此 一般 通常 大概 知道 发现 出现 成为 进行 通过 关于 对于 由于 根据 按照 随着 为了 如果 虽然 但是 然而 因此 所以 并且 或者 还是 不是 没有 不能 不会 什么 怎么 如何 哪些 多少 亮相 规模 多名 启动 答案 为何 万亿 美元 今年 去年 明年 上半年 下半年 季度 月份 程度 数量 部分 整体 各地 现场 报道 图片 来源 编辑 责任编辑 综合 据悉 提到 指出 强调 介绍 分析 观察 评论 观点 声音 现象 趋势 变化 增长 下降 上升 突破 超过 达到 实现 完成 推进 推动 加快 加强 优化 提升 改善 解决 处理 应对 面对 参与 参加 举办 召开 举行 开展 组织 建立 建设 打造 布局 落地 上线 推出 登场 联动 覆盖 支持 保障 基础 核心 关键 重点 热点 焦点 亮点 难点 痛点 机会 挑战 压力 风险 安全 稳定 健康 发展").split(" "));
+
+const norm = s => s.replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g,"");
+
+function splitByStop(text){
+  const out=[]; let cur=""; let i=0;
+  while(i<text.length){
+    let hit=null;
+    for(const w of STOPW){ if(text.startsWith(w,i)){ hit=w; break; } }
+    if(hit){ if(cur){out.push(cur);cur="";} i+=hit.length; }
+    else { cur+=text[i]; i++; }
+  }
+  if(cur) out.push(cur);
+  return out.filter(s=>s.length>0);
+}
+
+function valid(t){
+  if(t.length<2||t.length>8) return false;
+  if(/^[0-9]/.test(t)) return false;
+  if(/[0-9]$/.test(t) && t.length<=4) return false;
+  if(/^[A-Za-z]+$/.test(t) && t.length<3) return false;
+  if(BAD_START.has(t[0])||BAD_END.has(t[t.length-1])) return false;
+  if(GENERIC.has(t)) return false;
+  for(let k=1;k<t.length-1;k++){ if(BAD_MID.has(t[k])) return false; }
+  if(!/[\u4e00-\u9fa5]/.test(t) && t.length<3) return false;
+  const digits=(t.match(/[0-9]/g)||[]).length;
+  if(digits/t.length>0.35) return false;
+  return true;
+}
+
+/* 核心提取：输入条目数组（每项 {p,r,t}），返回热词行 */
+function extract(items, banned){
+  const ban = banned instanceof Set ? banned : new Set((banned||[]).filter(Boolean));
+  const byPlat = {};
+  items.forEach(it=>{ byPlat[it.p]=(byPlat[it.p]||0)+1; });
+
+  const stat = new Map();
+  items.forEach((it,idx)=>{
+    const segs = splitByStop(norm(it.t));
+    const cands = new Set();
+    for(const s of segs){
+      for(let len=2; len<=Math.min(12,s.length); len++){
+        for(let a=0; a+len<=s.length; a++) cands.add(s.slice(a,a+len));
+      }
+    }
+    for(let i=0;i<segs.length;i++){
+      if(segs[i+1]) cands.add(segs[i]+segs[i+1]);
+      if(segs[i+1]&&segs[i+2]) cands.add(segs[i]+segs[i+1]+segs[i+2]);
+    }
+    for(const c of cands){
+      if(!valid(c) || ban.has(c)) continue;
+      let o = stat.get(c);
+      if(!o){ o={df:0, plats:new Set(), hits:[], rk:0}; stat.set(c,o); }
+      o.df++; o.plats.add(it.p); o.hits.push(idx);
+      o.rk += 1 - (it.r-1)/byPlat[it.p];
+    }
+  });
+
+  window.__cand = stat.size;
+  let terms = [...stat.entries()].filter(([t,o])=>o.df>=2);
+  terms.sort((a,b)=>b[0].length-a[0].length);
+  const killed = new Set();
+  for(let i=0;i<terms.length;i++){
+    const [a,oa]=terms[i];
+    if(killed.has(a)) continue;
+    for(let j=0;j<terms.length;j++){
+      if(i===j) continue;
+      const [b,ob]=terms[j];
+      const dl = b.length-a.length;
+      if(dl<=0 || dl>4) continue;
+      if(!b.includes(a)) continue;
+      if(ob.df>=oa.df || (dl===1 && oa.df-ob.df<=2)){ killed.add(a); break; }
+    }
+  }
+  terms = terms.filter(([t])=>!killed.has(t));
+
+  const rows = terms.map(([t,o])=>{
+    const pl = o.plats.size;
+    return {
+      t, df:o.df, pl, hits:o.hits, plats:[...o.plats],
+      score: pl*3 + Math.log2(1+o.df)*2 + o.rk*0.9
+    };
+  }).sort((a,b)=>b.score-a.score);
+
+  const maxScore = rows.length ? rows[0].score : 1;
+  rows.forEach(r=>{ r.dom = domOf(r.t, r.hits, items); r.pct = r.score/maxScore*100; });
+  return rows;
+}
+
+/* 单条模式：先用当日词表做最长匹配，未覆盖区间再取最长合法串 */
+function extractSingle(items, banned){
+  const ban = banned instanceof Set ? banned : new Set(banned||[]);
+  const vocab = TERMS.map(function(r){ return r.t; })
+    .filter(function(t){ return !ban.has(t); })
+    .sort(function(a,b){ return b.length-a.length; });
+  const stat = new Map();
+
+  items.forEach(function(it, idx){
+    const n = norm(it.t);
+    const picks = new Set();
+    let i = 0;
+    let gapStart = 0;
+    function flushGap(end){
+      const gap = n.slice(gapStart, end);
+      if(gap.length < 2) return;
+      let best = "";
+      for(let len=Math.min(4, gap.length); len>=2 && !best; len--){
+        for(let a=0; a+len<=gap.length; a++){
+          const c = gap.slice(a, a+len);
+          if(valid(c) && !ban.has(c)){ best = c; break; }
+        }
+      }
+      if(best) picks.add(best);
+    }
+    while(i < n.length){
+      let hit = null;
+      for(const w of vocab){ if(n.startsWith(w, i)){ hit = w; break; } }
+      if(hit){
+        flushGap(i);
+        picks.add(hit);
+        i += hit.length;
+        gapStart = i;
+      } else {
+        i++;
+      }
+    }
+    flushGap(n.length);
+
+    picks.forEach(function(pk){
+      let o = stat.get(pk);
+      if(!o){ o = {df:0, hits:[]}; stat.set(pk, o); }
+      o.df++; o.hits.push(idx);
+    });
+  });
+
+  const rows = [...stat.entries()].map(function(e){
+    const t = e[0], o = e[1];
+    const lenBonus = t.length>=3 && t.length<=6 ? 2 : (t.length===2 ? 0.5 : -0.5);
+    return {t:t, df:o.df, hits:o.hits, pl:1, plats:["自定义"], score: o.df*2.2 + lenBonus};
+  }).sort(function(a,b){ return b.score-a.score || b.df-a.df; });
+  const mx = rows.length ? rows[0].score : 1;
+  rows.forEach(function(r){ r.pct = r.score/mx*100; r.dom = null; });
+  return rows;
+}
+
+/* ================= 状态 ================= */
+const fmtHeat = n => n==null ? "" : (n>=10000 ? Math.round(n/10000)+"万" : String(n));
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+const BAN_KEY = "hotword_banned_v1";
+let banned = new Set();
+try{ const raw = localStorage.getItem(BAN_KEY); if(raw) banned = new Set(JSON.parse(raw)); }catch(e){}
+function saveBan(){ try{ localStorage.setItem(BAN_KEY, JSON.stringify([...banned])); }catch(e){} }
+
+let di = 0;
+let DAY = DAYS && DAYS.length ? DAYS[0] : {d:"—", items:[]};
+let ITEMS = [];
+let TERMS = [];
+let cur = null;
+const filt = {q:"", dom:"", sort:"score"};
+
+const EMPTY_DETAIL = `<div class="empty">
+  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h10M4 17h7"/></svg>
+  <div>点左侧任意一个词<br>看原始标题，点标题直达原文</div>
+</div>`;
+
+function pdots(plats){
+  return plats.slice(0,8).map(p=>{
+    const d = PLAT[p] || {s:"?",c:"#999"};
+    return `<span class="pdot" style="background:${d.c}" title="${p}">${d.s}</span>`;
+  }).join("");
+}
+
+/* ===== 链接 ===== */
+const enc = s => encodeURIComponent(String(s));
+/* 条目没带原文链接时的兜底：跳到该平台站内搜索 */
+const SEARCH = {
+  "微博": t => "https://s.weibo.com/weibo?q=" + enc(t),
+  "抖音": t => "https://www.douyin.com/search/" + enc(t),
+  "头条": t => "https://so.toutiao.com/search?keyword=" + enc(t),
+  "知乎": t => "https://www.zhihu.com/search?type=content&q=" + enc(t),
+  "百度": t => "https://www.baidu.com/s?wd=" + enc(t),
+  "B站": t => "https://search.bilibili.com/all?keyword=" + enc(t),
+  "IT之家": t => "https://so.ithome.com/?keyword=" + enc(t),
+  "贴吧": t => "https://tieba.baidu.com/f/search/res?ie=utf-8&qw=" + enc(t),
+  "少数派": t => "https://sspai.com/search/post/" + enc(t)
+};
+function linkOf(it){
+  if(it.u) return it.u;
+  const f = SEARCH[it.p];
+  return f ? f(it.t) : "https://www.baidu.com/s?wd=" + enc(it.t);
+}
+function searchOf(plat, term){
+  const f = SEARCH[plat];
+  return f ? f(term) : "https://www.baidu.com/s?wd=" + enc(term);
+}
+const escAttr = s => String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+/* 按天分组：一天可能抓了很多次，上排选天、下排选那天的某一次 */
+function groupByDay(){
+  const gs = [];
+  for(let i=0;i<DAYS.length;i++){
+    const last = gs[gs.length-1];
+    if(last && last.d === DAYS[i].d) last.idx.push(i);
+    else gs.push({d: DAYS[i].d, idx:[i]});
+  }
+  return gs;
+}
+
+function renderDays(){
+  const gs = groupByDay();
+  const box = document.getElementById("days");
+  const curG = gs.findIndex(g=>g.idx.includes(di));
+  box.innerHTML = gs.map((g,gi)=>{
+    const mmdd = g.d.slice(5).replace("-","/");
+    return `<button class="day${gi===curG?" on":""}" data-g="${gi}">
+      <b>${mmdd}</b><small>${g.idx.length} 次</small></button>`;
+  }).join("") + (gs.length<7
+    ? `<div class="daypad">第 ${gs.length} / 7 天 · 每天 07:00 自动抓一次</div>`
+    : `<div class="daypad">已满 7 天 · 明天自动滚掉 ${gs[gs.length-1].d.slice(5).replace("-","/")}</div>`);
+  box.querySelectorAll(".day").forEach(el=>{
+    el.onclick = ()=>{
+      const g = gs[+el.dataset.g];
+      if(g) setDay(g.idx[0]);
+    };
+  });
+
+  const sb = document.getElementById("slots");
+  const g = gs[curG] || gs[0];
+  if(!g){ sb.innerHTML = ""; return; }
+  sb.innerHTML = g.idx.map(i=>{
+    const t = String(DAYS[i].at||"").slice(11,16) || "—";
+    return `<button class="slot${i===di?" on":""}" data-i="${i}">${t}</button>`;
+  }).join("") + `<span class="cnt">${g.idx.length} 次抓取</span>`;
+  sb.querySelectorAll(".slot").forEach(el=>{
+    el.onclick = ()=> setDay(+el.dataset.i);
+  });
+}
+
+function agoText(at){
+  const m = String(at||"").match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if(!m) return "";
+  const t = new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]).getTime();
+  const s = (Date.now()-t)/1000;
+  if(s < 90) return "· 刚刚";
+  if(s < 3600) return "· " + Math.floor(s/60) + " 分钟前";
+  if(s < 86400) return "· " + Math.floor(s/3600) + " 小时前";
+  return "· " + Math.floor(s/86400) + " 天前";
+}
+
+function renderLive(){
+  const el = document.getElementById("lvtxt");
+  if(!el) return;
+  const plats = new Set(ITEMS.map(x=>x.p));
+  el.innerHTML = `这一版抓取于 <b>${DAY.at || DAY.d || "—"}</b>` +
+    `<span class="ag">　${agoText(DAY.at)}　<span style="white-space:nowrap">${plats.size} 平台 · ${ITEMS.length} 条</span></span>`;
+}
+
+function renderStats(){
+  const plats = new Set(ITEMS.map(x=>x.p));
+  document.getElementById("s1").textContent = plats.size;
+  document.getElementById("s2").textContent = ITEMS.length;
+  document.getElementById("s3").textContent = TERMS.length;
+  const l3 = document.getElementById("s3").nextElementSibling;
+  if(l3) l3.textContent = "提取热词（从 " + (window.__cand||0).toLocaleString() + " 个候选中筛出）";
+  document.getElementById("s4").textContent = TERMS.filter(r=>r.pl>=3).length;
+  document.getElementById("subp").textContent = plats.size;
+  document.getElementById("subn").textContent = ITEMS.length;
+  document.getElementById("kdate").textContent = DAY.at || DAY.d;
+  document.getElementById("canchor").textContent = DAY.at || DAY.d;
+}
+
+function renderFoot(){
+  const plats = new Set(ITEMS.map(x=>x.p));
+  const src = DAY.src || {};
+  const srcTxt = Object.keys(src).map(k=>{
+    const v = src[k] || "";
+    const hm = (v.match(/T(\d{2}:\d{2})/)||[])[1] || v;
+    return k + " " + hm;
+  }).join(" / ");
+  const oldest = DAYS.length ? DAYS[DAYS.length-1].d : "—";
+  document.getElementById("foot").innerHTML =
+    `<b>数据口径</b>　当前查看 <b>${esc(DAY.at || DAY.d)}</b>，共 ${plats.size} 个平台 ${ITEMS.length} 条。${srcTxt ? "各榜快照时间：" + srcTxt + "。" : ""}微博 / 抖音 / 头条 / 知乎 / 百度 / B站 六个主榜取自 topcharts.is 公开接口（每小时整点刷新）；IT之家取站内日榜，贴吧取热榜讨论数，澎湃新闻取热榜互动数，少数派取推荐位点赞 + 评论。<br>
+     <b>归档口径</b>　按「抓取次数」存快照，不是按天。保留最近 7 天，同一天最多留 24 次，最早一天是 ${oldest}。上排选日期、下排选那天的某个时刻；超期或超量的快照自动删除，日期条与时间条同步更新。<br>
+     <b>算法口径</b>　先按虚词切块，块内生成 2–8 字候选，相邻块拼接；只保留 ≥2 条命中的候选，再做包含抑制（短词被同频长词吸收）。综合分 = 平台覆盖 × 3 + log₂(1+条数) × 2 + 位次加权 × 0.9。<b>这是纯字面统计，不做语义分词</b>，所以偶尔会出现「期妈妈」这类切分碎片——搜不到就当它不存在，或用「屏蔽此词」排除（屏蔽记录存在本机，跨日期通用）。<br>
+     <b>热度值不可跨平台比较</b>：微博、抖音、知乎的热度不是同一把尺子，仅用于同一平台内部的位次参照。百度只有位次、无热度值。排名与热度以各平台官方页面为准。<br>
+     <b>已知缺口</b>　微信、小红书、快手不在样本内（无稳定公开榜），样本偏向「公开舆论场」，不含私域与强推荐流。页面生成于 ${DAY.at || "—"}。`;
+}
+
+function setDay(i){
+  if(!DAYS[i]) return;
+  di = i; DAY = DAYS[i];
+  ITEMS = DAY.items.map(a=>({p:a[0], r:a[1], t:a[2], h:a[3], u:a[4]||null}));
+  TERMS = extract(ITEMS, banned);
+  cur = null;
+  filt.q = ""; document.getElementById("q").value = "";
+  document.getElementById("detail").innerHTML = EMPTY_DETAIL;
+  document.getElementById("unban").style.display = banned.size ? "" : "none";
+  if(banned.size) document.getElementById("unban").textContent = "恢复屏蔽 ("+banned.size+")";
+  renderDays(); renderStats(); renderLive(); renderList(); renderFoot();
+  // 自定义视图的锚变了，清掉上次结果
+  CTERMS = []; ccur = null;
+  const cl = document.getElementById("clist"); if(cl) cl.innerHTML = "";
+  const cd = document.getElementById("cdetail"); if(cd) cd.innerHTML = `<div class="empty">提取后点词看明细</div>`;
+}
+
+function renderList(){
+  const box = document.getElementById("list");
+  let rows = TERMS.slice();
+  if(filt.q){
+    const q = filt.q.toLowerCase();
+    rows = rows.filter(r=> r.t.toLowerCase().includes(q) ||
+      r.hits.some(h=> ITEMS[h] && ITEMS[h].t.toLowerCase().includes(q)));
+  }
+  if(filt.dom) rows = rows.filter(r=> r.dom && r.dom.k===filt.dom);
+  if(filt.sort==="pl") rows.sort((a,b)=> b.pl-a.pl || b.score-a.score);
+  else if(filt.sort==="df") rows.sort((a,b)=> b.df-a.df || b.score-a.score);
+
+  if(!rows.length){ box.innerHTML = `<div class="empty">没有匹配的热词</div>`; return; }
+
+  box.innerHTML = rows.slice(0,120).map((r,i)=>{
+    const d = r.dom ? `<span class="dom dom-${r.dom.k}">${r.dom.short}</span>` : "";
+    return `<div class="row${cur===r.t?" on":""}" data-t="${esc(r.t)}">
+      <div class="rank">${String(i+1).padStart(2,"0")}</div>
+      <div>
+        <div class="term">${esc(r.t)}${d}</div>
+        <div class="meta"><span class="pdots">${pdots(r.plats)}</span><span>${r.pl} 平台 · ${r.df} 条</span></div>
+      </div>
+      <div class="right">
+        <div class="score">${r.score.toFixed(1)}</div>
+        <div class="bar"><i style="width:${r.pct.toFixed(0)}%"></i></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  box.querySelectorAll(".row").forEach(el=>{
+    el.onclick = ()=>{ cur = el.dataset.t; renderList(); renderDetail(); };
+  });
+}
+
+function renderDetail(){
+  const box = document.getElementById("detail");
+  if(!cur){ return; }
+  const r = TERMS.find(x=>x.t===cur);
+  if(!r){ box.innerHTML = `<div class="empty">已失效</div>`; return; }
+
+  const groups = {};
+  r.hits.forEach(h=>{
+    const it = ITEMS[h];
+    if(!it) return;
+    (groups[it.p] = groups[it.p] || []).push(it);
+  });
+  const order = Object.keys(groups).sort((a,b)=> groups[a][0].r - groups[b][0].r);
+
+  let html = `<div class="dterm">${esc(r.t)}</div>
+    <div class="dmeta">${esc(DAY.at || DAY.d)} · 覆盖 <b>${r.pl}</b> 个平台 · 命中 <b>${r.df}</b> 条 · 综合分 ${r.score.toFixed(1)}</div>
+    <div class="dact">
+      <button class="btn" id="copyT">复制词</button>
+      <button class="btn" id="copyAll">复制全部标题</button>
+      <button class="btn" id="banT">屏蔽此词</button>
+    </div>`;
+
+  for(const p of order){
+    const list = groups[p];
+    html += `<div class="hitgrp"><div class="hitp">${p}<span class="tag">${list.length} 条</span>
+      <a class="hsearch" href="${escAttr(searchOf(p, r.t))}" target="_blank" rel="noopener noreferrer">在${p}搜「${esc(r.t)}」</a></div>`;
+    for(const it of list){
+      const hl = esc(it.t).replace(new RegExp(esc(r.t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"g"), m=>`<mark>${m}</mark>`);
+      const heat = it.h==null ? `榜内第 ${it.r} 位` : `${fmtHeat(it.h)} · 第 ${it.r} 位`;
+      html += `<a class="hit" href="${escAttr(linkOf(it))}" target="_blank" rel="noopener noreferrer"
+        title="在新标签打开 ${esc(it.p)} ${it.u ? "原文" : "搜索结果"}">
+        <span class="go">↗</span>
+        <div class="ht">${hl}</div>
+        <div class="hn">${heat}${it.u ? "" : " · 搜索页"}</div></a>`;
+    }
+    html += `</div>`;
+  }
+  html += `<div class="dtip">点击标题在新标签打开${order.some(p=>groups[p].some(x=>x.u)) ? "原文" : ""}；标注「搜索页」的是该榜未提供直链，跳到平台站内搜索。</div>`;
+  box.innerHTML = html;
+
+  document.getElementById("copyT").onclick = e=>{
+    navigator.clipboard.writeText(r.t).then(()=>{ e.target.textContent="已复制"; e.target.classList.add("done");
+      setTimeout(()=>{ e.target.textContent="复制词"; e.target.classList.remove("done"); },1200); });
+  };
+  document.getElementById("copyAll").onclick = e=>{
+    const txt = r.hits.map(h=>{ const it=ITEMS[h]; return it ? `[${it.p}#${it.r}] ${it.t}` : ""; }).filter(Boolean).join("\n");
+    navigator.clipboard.writeText(txt).then(()=>{ e.target.textContent="已复制 "+r.df+" 条"; e.target.classList.add("done");
+      setTimeout(()=>{ e.target.textContent="复制全部标题"; e.target.classList.remove("done"); },1400); });
+  };
+  document.getElementById("banT").onclick = e=>{
+    banned.add(r.t); saveBan(); TERMS = extract(ITEMS, banned); cur = null;
+    renderStats(); renderList();
+    document.getElementById("unban").style.display = "";
+    document.getElementById("unban").textContent = "恢复屏蔽 ("+banned.size+")";
+    cloudPushBans([r.t]);
+    box.innerHTML = `<div class="empty">已屏蔽「${esc(r.t)}」，共 ${banned.size} 个<br><span class="tiny">本机保存，切日期后依然生效</span></div>`;
+  };
+}
+
+/* 自定义视图 */
+let CTERMS=[], ccur=null, CRAW=[];
+function renderCList(){
+  const box = document.getElementById("clist");
+  if(!CTERMS.length){ box.innerHTML = `<div class="empty">没抽到词<br><span class="tiny">标题太短或全是虚词时会出现这种情况</span></div>`; return; }
+  box.innerHTML = CTERMS.slice(0,120).map((r,i)=>`<div class="row${ccur===r.t?" on":""}" data-t="${esc(r.t)}">
+    <div class="rank">${String(i+1).padStart(2,"0")}</div>
+    <div><div class="term">${esc(r.t)}</div>
+      <div class="meta">${r.df} 条命中</div></div>
+    <div class="right"><div class="score">${r.score.toFixed(1)}</div>
+      <div class="bar"><i style="width:${r.pct.toFixed(0)}%"></i></div></div>
+  </div>`).join("");
+  box.querySelectorAll(".row").forEach(el=>{
+    el.onclick = ()=>{ ccur = el.dataset.t; renderCList(); renderCDetail(); };
+  });
+}
+function renderCDetail(){
+  const box = document.getElementById("cdetail");
+  const r = CTERMS.find(x=>x.t===ccur);
+  if(!r) return;
+  let html = `<div class="dterm">${esc(r.t)}</div><div class="dmeta">命中 <b>${r.df}</b> 条</div>`;
+  r.hits.forEach(h=>{
+    const t = CRAW[h].t;
+    const hl = esc(t).replace(new RegExp(esc(r.t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"g"), m=>`<mark>${m}</mark>`);
+    html += `<div class="hit"><div class="ht">${hl}</div></div>`;
+  });
+  box.innerHTML = html;
+}
+
+/* ========== 本版为纯静态托管（GitHub Pages）：无云服务、无登录、无 AI ==========
+   屏蔽词只存在浏览器 localStorage 里，不跨设备。
+   下面两个函数保留为空实现，因为页面里的「屏蔽」按钮会调用它们。 */
+let session = null;
+function cloudPushBans(){ return Promise.resolve(true); }
+function cloudDropBans(){ return Promise.resolve(true); }
+
+/* ================= 初始化 ================= */
+document.getElementById("doms").innerHTML =
+  `<button class="chip on" data-d="">全部</button>` +
+  DOMS.map(d=>`<button class="chip" data-d="${d.k}">${d.name}</button>`).join("");
+
+document.querySelectorAll("#doms .chip").forEach(el=>{
+  el.onclick = ()=>{
+    document.querySelectorAll("#doms .chip").forEach(x=>x.classList.remove("on"));
+    el.classList.add("on"); filt.dom = el.dataset.d; renderList();
+  };
+});
+document.getElementById("q").oninput = e=>{ filt.q = e.target.value.trim(); renderList(); };
+document.getElementById("sortby").onchange = e=>{ filt.sort = e.target.value; renderList(); };
+
+document.getElementById("unban").onclick = e=>{
+  const old = [...banned];
+  banned.clear(); saveBan();
+  e.target.style.display = "none";
+  TERMS = extract(ITEMS, banned); cur = null;
+  document.getElementById("detail").innerHTML = EMPTY_DETAIL;
+  renderStats(); renderList();
+  cloudDropBans(old);
+};
+
+document.querySelectorAll(".tab").forEach(el=>{
+  el.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+    el.classList.add("on");
+    const v = el.dataset.view;
+    document.getElementById("view-today").classList.toggle("hidden", v!=="today");
+    document.getElementById("view-custom").classList.toggle("hidden", v!=="custom");
+  };
+});
+
+document.getElementById("demo").onclick = ()=>{
+  const keys = ["美联储","加息","航展","梁杰财","顺丰","流浪地球","大模型","考研"];
+  let pick = ITEMS.filter(x=> keys.some(k=> x.t.indexOf(k)>=0));
+  if(pick.length < 6) pick = ITEMS.slice(0, 12);
+  document.getElementById("ta").value = pick.map(x=> x.t).join("\n");
+  document.getElementById("cinfo").textContent = "已填入 " + pick.length + " 条标题（" + DAY.d + "）";
+};
+document.getElementById("go").onclick = ()=>{
+  const lines = document.getElementById("ta").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){ document.getElementById("cinfo").textContent = "先贴几条标题"; return; }
+  CRAW = lines.map((t,i)=>({p:"自定义", r:i+1, t, h:null}));
+  CTERMS = extractSingle(CRAW, banned);
+  ccur = null;
+  document.getElementById("cinfo").textContent = `${lines.length} 条 → ${CTERMS.length} 个关键词（锚：${DAY.d}）`;
+  renderCList();
+  document.getElementById("cdetail").innerHTML = `<div class="empty">点左侧词看明细</div>`;
+};
+
+document.getElementById("copyTerms").onclick = function(e){
+  let rows = TERMS.slice();
+  if(filt.q){
+    const q = filt.q.toLowerCase();
+    rows = rows.filter(function(r){
+      return r.t.toLowerCase().indexOf(q)>=0 ||
+        r.hits.some(function(h){ return ITEMS[h] && ITEMS[h].t.toLowerCase().indexOf(q)>=0; });
+    });
+  }
+  if(filt.dom) rows = rows.filter(function(r){ return r.dom && r.dom.k===filt.dom; });
+  const txt = rows.map(function(r){ return r.t; }).join(" ");
+  navigator.clipboard.writeText(txt).then(function(){
+    e.target.textContent = "已复制 " + rows.length + " 词";
+    e.target.classList.add("done");
+    setTimeout(function(){ e.target.textContent="复制全部词"; e.target.classList.remove("done"); }, 1500);
+  });
+};
+
+document.getElementById("csv").onclick = function(){
+  const head = "热词,领域,平台数,条数,综合分,平台列表\n";
+  const body = TERMS.map(function(r){
+    const v = [r.t, r.dom ? r.dom.name : "", r.pl, r.df, r.score.toFixed(1), r.plats.join("/")];
+    return v.map(function(x){ return '"' + String(x).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\n");
+  const blob = new Blob(["\ufeff" + head + body], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "热词表_" + DAY.d + ".csv";
+  a.click();
+};
+
+
+if(DAYS && DAYS.length){ setDay(0); }
+else if(DAYS === null){
+  /* 走到这里说明打开的是模板本体，占位符没被服务端替换过 */
+  document.getElementById("list").innerHTML = `<div class="empty">这是页面模板，不是成品页<br><span class="tiny">运行 python tools/update.py 抓取并生成</span></div>`;
+}
+else {
+  document.getElementById("list").innerHTML = `<div class="empty">还没有数据<br><span class="tiny">运行 tools/update.py 抓取</span></div>`;
+}
+
+
+(function(){
+  const det = document.getElementById("detail");
+  const mask = document.getElementById("dmask");
+  if(!det || !mask) return;
+  const isM = () => window.matchMedia("(max-width:820px)").matches;
+
+  function openDrawer(){
+    det.classList.add("open");
+    mask.classList.add("on");
+    document.body.classList.add("lock");
+    det.scrollTop = 0;
+  }
+  function closeDrawer(){
+    det.classList.remove("open");
+    mask.classList.remove("on");
+    document.body.classList.remove("lock");
+    cur = null;
+    renderList();
+  }
+
+  mask.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", e => { if(e.key === "Escape") closeDrawer(); });
+
+  document.addEventListener("click", e => {
+    if(!isM()) return;
+    if(!e.target.closest("#list .row")) return;
+    setTimeout(() => { if(cur) openDrawer(); }, 0);
+  });
+
+  window.addEventListener("resize", () => {
+    if(!isM()){
+      det.classList.remove("open");
+      mask.classList.remove("on");
+      document.body.classList.remove("lock");
+    }
+  });
+})();
+</script>
+</body>
+</html>

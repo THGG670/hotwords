@@ -1,0 +1,65 @@
+name: 每日抓取并发布
+
+# 北京时间 07:00 = UTC 23:00（前一天）
+on:
+  schedule:
+    - cron: "0 23 * * *"
+  workflow_dispatch:      # 也可以在 Actions 页面手动点一下跑
+
+permissions:
+  contents: write         # 需要把 data/ 提交回仓库，7 天滚动才有历史
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取 + 归档 + 生成页面
+        run: python tools/update.py
+        # 六个主榜全挂时脚本会以非零退出，这一步失败 → 后面不会发布
+        # 线上保持昨天那份，不会变成空白页
+
+      - name: 把新数据提交回仓库
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --staged --quiet; then
+            echo "数据无变化，跳过提交"
+          else
+            git commit -m "data: $(TZ=Asia/Shanghai date +%Y-%m-%d\ %H:%M) 快照"
+            git push
+          fi
+
+      - name: 组装站点
+        run: |
+          mkdir -p _site
+          cp 热词提取器.html _site/index.html
+          ls -la _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

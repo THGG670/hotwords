@@ -1,0 +1,8 @@
+# 生成物（每次构建重建，不入库）
+热词提取器.html
+
+# 调试残留
+_check.js
+_diag.html
+*.png
+__pycache__/
