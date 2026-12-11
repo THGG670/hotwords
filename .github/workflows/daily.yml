@@ -1,4 +1,4 @@
-name: 每日抓取并发布
+name: 每日抓取并发布数据
 
 # 北京时间 07:00 = UTC 23:00（前一天）
 on:
@@ -7,16 +7,14 @@ on:
   workflow_dispatch:      # 也可以在 Actions 页面手动点一下跑
 
 permissions:
-  contents: write         # 需要把 data/ 提交回仓库，7 天滚动才有历史
-  pages: write
-  id-token: write
+  contents: write         # 需要把 data/ 提交回仓库
 
 concurrency:
-  group: pages
+  group: fetch
   cancel-in-progress: false
 
 jobs:
-  build:
+  fetch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,41 +23,33 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 抓取 + 归档 + 生成页面
+      - name: 抓取 10 个平台
         run: python tools/update.py
-        # 六个主榜全挂时脚本会以非零退出，这一步失败 → 后面不会发布
-        # 线上保持昨天那份，不会变成空白页
+        # 六个主榜全挂时脚本非零退出 → 本步失败 → 不提交、不清缓存，
+        # 线上页面继续用上一份数据，不会变空白
 
-      - name: 把新数据提交回仓库
+      - name: 打包成 latest.json
+        run: python tools/pack.py
+
+      - name: 提交回仓库
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
           if git diff --staged --quiet; then
             echo "数据无变化，跳过提交"
-          else
-            git commit -m "data: $(TZ=Asia/Shanghai date +%Y-%m-%d\ %H:%M) 快照"
-            git push
+            exit 0
           fi
+          git commit -m "data: $(TZ=Asia/Shanghai date +%Y-%m-%d\ %H:%M) 快照"
+          git push
 
-      - name: 组装站点
+      - name: 刷新 jsDelivr 缓存
         run: |
-          mkdir -p _site
-          cp 热词提取器.html _site/index.html
-          ls -la _site
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          for i in 1 2 3; do
+            echo "purge 第 $i 次"
+            if curl -sf "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/data/latest.json"; then
+              break
+            fi
+            sleep 5
+          done
+          # 刷新失败不影响结果：CDN 最多 12 小时后自然会取到新版

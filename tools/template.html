@@ -330,7 +330,7 @@ body.lock{overflow:hidden}
 
 <script>
 /* DAYS: [{d:"2026-12-10", at:"构建时间", src:{平台:快照时间}, items:[[平台,位次,标题,热度,原文链接]]}] 按日期倒序 */
-const DAYS = /*__DAYS__*/null;
+let DAYS = /*__DAYS__*/null;
 
 const PLAT = {
   "微博":{s:"微",c:"#E6162D"}, "抖音":{s:"抖",c:"#161823"}, "头条":{s:"头",c:"#F04142"},
@@ -908,6 +908,57 @@ else {
   document.getElementById("list").innerHTML = `<div class="empty">还没有数据<br><span class="tiny">运行 tools/update.py 抓取</span></div>`;
 }
 
+
+/* ================= 远端数据：页面不用重新发布，数据每天自己更新 =================
+   抓取跑在 GitHub Actions 上，结果推成 data/latest.json；
+   页面每次打开去 CDN 取一次，比内嵌的新就整页换掉，取不到就静默用内嵌数据。
+   换仓库只改下面这一行，形如 "tanghuagang/hotwords"。留空 = 只用内嵌数据。 */
+const REMOTE_REPO = "";
+
+function remoteUrls(){
+  const r = String(REMOTE_REPO || "").trim();
+  if(!r) return [];
+  return [
+    "https://cdn.jsdelivr.net/gh/" + r + "@main/data/latest.json",
+    "https://cdn.statically.io/gh/" + r + "/main/data/latest.json",
+    "https://raw.githack.com/" + r + "/main/data/latest.json"
+  ];
+}
+
+function fetchTimed(url, ms){
+  return new Promise(function(res, rej){
+    const ctl = (typeof AbortController === "function") ? new AbortController() : null;
+    const t = setTimeout(function(){ if(ctl) ctl.abort(); rej(new Error("timeout")); }, ms);
+    fetch(url, ctl ? {signal: ctl.signal, cache: "no-store"} : {cache: "no-store"})
+      .then(function(r){ clearTimeout(t); res(r); })
+      .catch(function(e){ clearTimeout(t); rej(e); });
+  });
+}
+
+(function pullRemote(){
+  const urls = remoteUrls();
+  if(!urls.length) return;                       /* 没配仓库，纯用内嵌数据 */
+  let i = 0;
+  function next(){
+    if(i >= urls.length) return;                 /* 三路全挂：保持内嵌数据，不打扰用户 */
+    fetchTimed(urls[i++], 3500)
+      .then(function(r){
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function(j){
+        const days = (j && j.days) || (Array.isArray(j) ? j : null);
+        if(!days || !days.length) throw new Error("空数据");
+        const a = String((days[0] || {}).at || "");
+        const b = String((DAYS && DAYS[0] || {}).at || "");
+        if(!DAYS || !DAYS.length || a > b){       /* 只接受更新的，旧的不覆盖新的 */
+          DAYS = days; di = 0; setDay(0);
+        }
+      })
+      .catch(next);
+  }
+  next();
+})();
 
 (function(){
   const det = document.getElementById("detail");
